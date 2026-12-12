@@ -5,7 +5,7 @@ Thank you for considering contributing!
 ## Development Setup
 
 ```bash
-git clone https://github.com/crcatala/monarch-cli.git
+git clone https://github.com/tw4dl/monarch-cli.git
 cd monarch-cli
 make setup
 ```

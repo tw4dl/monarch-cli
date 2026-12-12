@@ -46,6 +46,7 @@ BASES = {
         "--category CATEGORY_ID"
     ),
     "transactions show": "TXN_ID",
+    "transactions bulk-delete": "123 456 --dry-run",
     "transactions delete": "TXN_ID --yes",
     "transactions duplicates": "--start 2026-01-01 --end 2026-01-31",
     "transactions attach": "TXN_ID receipt.pdf --dry-run",

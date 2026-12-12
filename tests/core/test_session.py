@@ -18,7 +18,6 @@ from monarch_cli.core.session import (
     KEYRING_USERNAME,
     KeyringUnavailableError,
     StorageBackend,
-    _get_from_compat,
     _get_from_env,
     _get_from_file,
     _get_from_keyring,
@@ -218,28 +217,6 @@ class TestGetSessionToken:
             assert get_session_token() == "env-token"
 
 
-class TestGetFromCompat:
-    """Tests for _get_from_compat with corrupted data."""
-
-    def test_corrupted_pickle_list(self, tmp_path: Path) -> None:
-        """Should handle pickle containing a list instead of dict."""
-        compat_path = tmp_path / "session.pickle"
-        with compat_path.open("wb") as f:
-            pickle.dump(["not", "a", "dict"], f)
-
-        with mock.patch("monarch_cli.core.session.COMPAT_SESSION_PATH", compat_path):
-            assert _get_from_compat() is None
-
-    def test_corrupted_pickle_string(self, tmp_path: Path) -> None:
-        """Should handle pickle containing a string instead of dict."""
-        compat_path = tmp_path / "session.pickle"
-        with compat_path.open("wb") as f:
-            pickle.dump("just a string", f)
-
-        with mock.patch("monarch_cli.core.session.COMPAT_SESSION_PATH", compat_path):
-            assert _get_from_compat() is None
-
-
 class TestDeleteSessionToken:
     """Tests for delete_session_token function."""
 
@@ -289,7 +266,6 @@ class TestHasValidSession:
         with (
             mock.patch("monarch_cli.core.session._get_from_keyring", return_value=None),
             mock.patch("monarch_cli.core.session._get_from_file", return_value=None),
-            mock.patch("monarch_cli.core.session._get_from_compat", return_value=None),
         ):
             assert has_valid_session() is False
 
@@ -303,7 +279,6 @@ class TestGetStorageInfo:
         with (
             mock.patch("monarch_cli.core.session._get_from_keyring", return_value=None),
             mock.patch("monarch_cli.core.session._get_from_file", return_value=None),
-            mock.patch("monarch_cli.core.session._get_from_compat", return_value=None),
         ):
             info = get_storage_info()
             assert "has_env_token" in info
@@ -321,3 +296,18 @@ class TestGetStorageInfo:
             assert info["active_backend"] == "env"
             assert info["has_env_token"] is True
             assert info["has_keyring_token"] is True
+
+
+def test_ignore_valid_legacy_session(tmp_path: Path) -> None:
+    path = tmp_path / "session.pickle"
+    path.write_bytes(pickle.dumps({"token": "legacy"}))
+    with (
+        mock.patch("monarch_cli.core.session.COMPAT_SESSION_PATH", path),
+        mock.patch("monarch_cli.core.session._get_from_env", return_value=None),
+        mock.patch("monarch_cli.core.session._get_from_keyring", return_value=None),
+        mock.patch("monarch_cli.core.session._get_from_file", return_value=None),
+        mock.patch("pickle.load") as load,
+    ):
+        assert get_session_token() is None
+        assert get_storage_info()["has_compat_token"] is False
+        load.assert_not_called()

@@ -12,7 +12,7 @@ that the total is unknown. Returned page size is never substituted for a total.
 | 4. Aggregates | Exact backend totals when available, full-array counts before previews, cheap receipt/tag/institution summaries; explicit unknown totals otherwise |
 | 5. Empty states | Contextual successful zero states; missing collections and rejected responses do not masquerade as empty results |
 | 6. Errors and mutations | Structured stdout errors, exit codes 0/1/2, flag-complete auth, desired-state no-ops, guarded deletes, no automatic financial-write retries |
-| 7. Native lifecycle | Self-installing Codex/Claude hooks, absolute path repair, directory-scoped context and bounded local capture; both native hosts tested |
+| 7. Native lifecycle | Opt-in Codex/Claude hooks, absolute path repair, directory-scoped context and bounded local capture; both native hosts tested |
 | 8. Content first | Bare invocation reads account/review counts; missing auth returns an explicit state and login command |
 | 9. Next steps | Scoped inspection, field, full-content, and pagination hints; uncertain writes suggest inspection rather than replay |
 | 10. Local help | Every public command has flags/defaults and two or three reviewed examples; all 91 help references tested |
@@ -40,9 +40,9 @@ reference/protocol formats.
 
 ## Native hooks and privacy
 
-Public invocations register user-level Codex and Claude hooks by default. Set
-`MONARCH_HOOKS_DISABLED=1` to opt out. Existing unrelated settings are preserved;
-repeated invocations silently repair executable paths. Native host trust records
+Set `MONARCH_HOOKS_ENABLED=1` to register user-level Codex and Claude hooks.
+`MONARCH_HOOKS_DISABLED=1` overrides registration. Existing unrelated settings are preserved;
+repeated opted-in invocations repair executable paths. Native host trust records
 are never edited or bypassed. Current Codex uses `[features].hooks = true`.
 
 Context is limited to registered directories and their descendants. Home and

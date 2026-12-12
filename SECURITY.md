@@ -1,39 +1,18 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+Report security problems to the [fork maintainers in private](https://github.com/tw4dl/monarch-cli/security/advisories/new).
+Include the version, platform, impact and steps using synthetic data.
+Use [Issues](https://github.com/tw4dl/monarch-cli/issues) for ordinary bugs.
+Never attach tokens, passwords, account details, receipts, local archives or raw logs.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+We review reports against main and the 0.3 beta series. This unofficial client
+uses a community API that can change without notice.
 
-## Reporting a Vulnerability
+Use the OS keyring where possible. File storage contains a plaintext token.
+Protect password files and remove them after login. Legacy pickle files are
+ignored. Log in again if you relied on one.
 
-If you discover a security vulnerability, please **do not** open a public issue.
-
-Instead, please email crcatala@gmail.com with:
-
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-
-We will respond within 48 hours and work with you to address the issue.
-
-## Security Considerations
-
-### Credential Storage
-
-Monarch CLI stores session tokens (not passwords) using:
-
-1. **System keyring** (preferred) - OS-level secure storage
-2. **File storage** - `~/.config/monarch-cli/session.json` with 600 permissions
-
-### What We Don't Store
-
-- Passwords are never stored after authentication
-- No financial data is cached locally
-- Session tokens are the only persisted credential
-
-### Environment Variables
-
-The `MONARCH_TOKEN` environment variable can be used for automation.
-**Caution:** Do not expose this in logs, scripts committed to repos, or CI outputs.
+Treat duplicate scan checkpoints, bulk deletion archives and exported reports
+as private financial data. Store them outside shared or synced folders.
+Agent hooks are opt-in and can read account counts and local session metadata.
+Review their scope in the README before enabling them.

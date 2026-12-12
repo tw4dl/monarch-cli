@@ -103,7 +103,6 @@ def test_corrupt_session_file_is_backed_up(tmp_path: Path, monkeypatch) -> None:
 
     with (
         mock.patch("monarch_cli.core.session._get_from_keyring", return_value=None),
-        mock.patch("monarch_cli.core.session._get_from_compat", return_value=None),
     ):
         result = runner.invoke(app, ["auth", "status", "--json"])
 

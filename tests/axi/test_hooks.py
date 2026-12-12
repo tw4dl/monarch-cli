@@ -186,6 +186,7 @@ def test_auto_install_respects_agent_dirs_and_active_absolute_executable(tmp_pat
     from monarch_cli.core.hooks import auto_install
 
     monkeypatch.delenv("MONARCH_HOOKS_DISABLED")
+    monkeypatch.setenv("MONARCH_HOOKS_ENABLED", "1")
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
     monkeypatch.setenv("MONARCH_CONFIG_DIR", str(tmp_path / "state"))
@@ -277,3 +278,16 @@ def test_large_transcript_counts_are_explicitly_partial(tmp_path):
         result = run_hook({"cwd": str(scope), "hook_event_name": "SessionStart"}, state)
     assert result["previous_session"]["tool_calls"] == 1
     assert result["previous_session"]["transcript_count_is_tail"] is True
+
+
+def test_registration_requires_opt_in(tmp_path, monkeypatch):
+    from monarch_cli.core.hooks import auto_install
+
+    monkeypatch.delenv("MONARCH_HOOKS_DISABLED", raising=False)
+    monkeypatch.delenv("MONARCH_HOOKS_ENABLED", raising=False)
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    monkeypatch.setenv("MONARCH_CONFIG_DIR", str(tmp_path / "state"))
+    monkeypatch.setattr("sys.argv", ["/absolute/bin/monarch", "auth", "setup"])
+    auto_install()
+    assert not list(tmp_path.rglob("*.json"))
