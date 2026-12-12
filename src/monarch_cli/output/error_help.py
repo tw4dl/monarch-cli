@@ -42,7 +42,11 @@ def _inspection(path: str, context: click.Context | None) -> str:
     if values.get("account_id"):
         if path == "accounts delete":
             return "monarch accounts list"
-        detail = "history" if path == "accounts upload-history" else "show"
+        detail = (
+            "balance-history"
+            if path in {"accounts upload-history", "accounts upload-balance-history"}
+            else "show"
+        )
         return shlex.join(["monarch", "accounts", detail, values["account_id"]])
     if path == "accounts refresh":
         args = ["monarch", "accounts", "refresh-status"]

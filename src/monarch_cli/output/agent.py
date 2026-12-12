@@ -264,8 +264,10 @@ def present(data: Any, *, total: int | None = None) -> Any:
     context = click.get_current_context(silent=True)
     params = context.params if context else {}
     original = data
+    if path == "accounts history":
+        path = "accounts balance-history"
     expected = {
-        "accounts history": ("snapshots", "transactions.results"),
+        "accounts balance-history": ("snapshots", "transactions.results"),
         "accounts holdings": ("portfolio.aggregateHoldings.edges",),
         "accounts recent-balances": ("accounts",),
         "accounts snapshots": ("snapshotsByAccountType", "accountTypes"),
@@ -274,6 +276,8 @@ def present(data: Any, *, total: int | None = None) -> Any:
         "cashflow recurring": ("recurringTransactionItems",),
         "cashflow institutions": ("credentials", "accounts"),
     }
+    if path == "accounts balance-history" and isinstance(data, list):
+        expected.pop(path)
     for field in expected.get(path, ()):
         value = data
         for key in field.split("."):
@@ -361,7 +365,7 @@ def present(data: Any, *, total: int | None = None) -> Any:
             else:
                 hints.append(full_hint())
         if known is not None and offset + len(records) < known:
-            if path == "accounts history" and label == "transactions":
+            if path == "accounts balance-history" and label == "transactions":
                 hints.append(
                     shlex.join(
                         [
@@ -405,7 +409,7 @@ def present(data: Any, *, total: int | None = None) -> Any:
             for word in group.split():
                 command = command.commands.get(word) if isinstance(command, click.Group) else None
             if identity:
-                for detail in ("show", "history"):
+                for detail in ("show", "balance-history"):
                     if isinstance(command, click.Group) and detail in command.commands:
                         hints.append(shlex.join(["monarch", *group.split(), detail, str(identity)]))
                         break

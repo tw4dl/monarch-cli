@@ -214,7 +214,7 @@ TOON also presents nested SDK collections with returned and total counts, compac
 rows, and clear empty states. The default client preview is 100 rows. `--full`
 shows all received rows and fields; server-side pagination still applies.
 Nested field selection uses the original paths, such as
-`monarch accounts history ACCOUNT_ID --fields snapshots.date,snapshots.signedBalance`.
+`monarch accounts balance-history --all --fields account_id,snapshots.date,snapshots.signedBalance`.
 Cashflow detail applies `--limit` to each complete aggregate list in the TOON
 view. Its explicit JSON response remains unchanged.
 
@@ -307,7 +307,7 @@ monarch accounts list --raw      # Raw API response
 monarch accounts refresh         # Refresh all account data
 monarch accounts refresh -a ACC123 --wait  # Refresh and wait for sync
 monarch accounts refresh-status -a ACC123  # Check refresh completion
-monarch accounts history ACC123            # Balance history over time
+monarch accounts balance-history 123            # Balance history over time
 monarch accounts holdings ACC123           # Holdings for one investment account
 monarch accounts recent-balances --start 2024-01-01
 monarch accounts snapshots --start 2024-01-01 --timeframe month
@@ -319,9 +319,53 @@ monarch accounts update ACC123 --name "Brokerage" --exclude-from-net-worth
 monarch accounts clone-filtered ACC123 --name "IBKR Clean" --dry-run --json
 monarch accounts clone-filtered ACC123 --name "IBKR Clean" --target-account ACC456 \
   --normalization-csv usd-overrides.csv --max-writes 25 --json
-monarch accounts upload-history ACC123 balances.csv
+monarch accounts upload-balance-history 123 balances.csv
 monarch accounts delete ACC123 --yes
 ```
+
+#### Balance history
+
+```bash
+monarch accounts balance-history 123 --json
+monarch accounts balance-history --all --json
+monarch accounts import-balance-history --manifest balances.json --json
+monarch accounts import-balance-history --manifest balances.json --apply --json
+monarch accounts verify-balance-history --manifest balances.json --json
+```
+
+Single-account reads keep the original response. `--all` reads each account in
+sequence and returns one object per account with `account_id` and `snapshots`,
+including empty histories. A failed read stops the export.
+
+Example `balances.json` with one signed balance per account and date:
+
+```json
+[
+  {"account_id":"123","date":"2020-01-31","amount":"250.25"},
+  {"account_id":"456","date":"2020-01-31","amount":"-40.00"}
+]
+```
+
+Use Monarch account IDs and signed balances in the account's currency. The CLI
+does no currency conversion or estimation. Review account ownership, currency
+and dates in Anchor first. Verify checks only the requested points and exits
+nonzero for missing or conflicting balances.
+
+Import previews by default. Only `--apply` writes. Matching dates are skipped.
+Duplicate input dates for an account and conflicting values stop the batch.
+Additions require an active account and dates before both today and its latest
+snapshot. Each upload checks the full dated balances and current balance before
+and after writing. This detects changes but cannot undo a server-side change.
+Accounts commit separately. Rerunning skips completed points.
+
+If an upload is uncertain, keep the private `.pending` file under
+`MONARCH_CONFIG_DIR/balance-history/`. It blocks further imports for that account.
+Check `accounts show` and `accounts balance-history` against the saved balance,
+prior points and planned changes. After confirming the server has finished and
+reconciling every difference, move the file to private storage and preview again.
+
+`accounts history` and `accounts upload-history` remain compatible aliases.
+The single-account CSV upload writes immediately and lacks the manifest safeguards.
 
 `accounts clone-filtered` creates or incrementally updates a manual account while
 dropping FX-conversion and minor-interest noise. Brokerage clones preserve balance

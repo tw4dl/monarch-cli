@@ -91,6 +91,6 @@ change balances and history. Never use it as a fallback.
 The bulk command checks the current balance and history after the write.
 This check cannot roll back a server change. On timeout, missing readback
 or mismatch, stop. Preserve the private archive. Check each ID with
-`transactions show`, then compare `accounts show` and `accounts history`
+`transactions show`, then compare `accounts show` and `accounts balance-history`
 with the archived state. Do not retry or adjust balances automatically.
 Escalate unexplained differences to Monarch support.

@@ -60,6 +60,8 @@ MUTATING_COMMANDS = {
     "accounts clone-filtered",
     "accounts create-investments",
     "accounts upload-history",
+    "accounts upload-balance-history",
+    "accounts import-balance-history",
     "api",
     "transactions batch-update",
 }

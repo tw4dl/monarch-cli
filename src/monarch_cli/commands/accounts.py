@@ -15,6 +15,7 @@ from typing import Annotated, Any
 import typer
 from graphql import parse
 
+from ..core import balance_batch
 from ..core.account_state import change_account, validate_account_changes
 from ..core.adapter import BalanceHistoryRow, get_authenticated_client
 from ..core.async_utils import run_api_call
@@ -866,10 +867,14 @@ def refresh_status(
     output({"complete": complete, "account_ids": account_ids}, _resolve_format(format, json_output))
 
 
-@app.command("history")
+@app.command("history", hidden=True)
+@app.command("balance-history")
 @handle_errors
 def history(
-    account_id: Annotated[str, typer.Argument(help="Account ID")],
+    account_id: Annotated[str | None, typer.Argument(help="Account ID")] = None,
+    all_accounts: Annotated[
+        bool, typer.Option("--all", help="Export snapshots for every account")
+    ] = False,
     format: Annotated[
         OutputFormat | None,
         typer.Option("-f", "--format", help="Output format (plain, json, table, csv, compact)"),
@@ -877,9 +882,16 @@ def history(
     json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
 ) -> None:
     """Inspect account balance history over time."""
-    with spinner("Fetching account history..."):
+    if (account_id is not None) == all_accounts:
+        raise ValidationError("Specify either ACCOUNT_ID or --all.")
+    if account_id is not None and not re.fullmatch("[0-9]+", account_id):
+        raise ValidationError("Expected a numeric account ID.", field="account_id")
+    with spinner("Fetching balance history..."):
         client = get_authenticated_client()
-        data: Any = run_api_call(lambda: client.get_account_history(int(account_id)))
+        if account_id is None:
+            data: Any = balance_batch.export_all(client)
+        else:
+            data = run_api_call(partial(client.get_account_history, int(account_id)))
     output(data, _resolve_format(format, json_output))
 
 
@@ -1412,7 +1424,7 @@ def clone_filtered(
                     "Could not confirm balance history upload. Inspect before retrying.",
                     details={
                         "fix": shlex.join(
-                            ["monarch", "accounts", "history", str(target_account_id)]
+                            ["monarch", "accounts", "balance-history", str(target_account_id)]
                         )
                     },
                 )
@@ -1776,7 +1788,8 @@ def _read_balance_history_csv(path: Path) -> list[BalanceHistoryRow]:
     return read_balance_history_csv(path)
 
 
-@app.command("upload-history")
+@app.command("upload-history", hidden=True)
+@app.command("upload-balance-history")
 @handle_errors
 def upload_history(
     account_id: Annotated[str, typer.Argument(help="Account ID")],
@@ -1818,7 +1831,7 @@ def upload_history(
     if success is not True:
         raise APIError(
             "Could not confirm balance history upload. Inspect before retrying.",
-            details={"fix": shlex.join(["monarch", "accounts", "history", account_id])},
+            details={"fix": shlex.join(["monarch", "accounts", "balance-history", account_id])},
         )
     output(
         mutation_result(
@@ -1831,3 +1844,39 @@ def upload_history(
         ),
         _resolve_format(format, json_output),
     )
+
+
+@app.command("import-balance-history")
+@handle_errors
+def import_balance_history(
+    manifest: Annotated[Path, typer.Option("--manifest", help="JSON balance rows")],
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Upload missing historical points")
+    ] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Preview only (default)")] = False,
+    format: Annotated[
+        OutputFormat | None, typer.Option("-f", "--format", help="Output format")
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
+) -> None:
+    """Preview missing balances. Use --apply to add them without replacing existing dates."""
+    if apply and dry_run:
+        raise ValidationError("Choose --apply or --dry-run.")
+    targets = balance_batch.read_manifest(manifest)
+    result = balance_batch.reconcile(get_authenticated_client(), targets, apply=apply, verify=False)
+    output(result, _resolve_format(format, json_output))
+
+
+@app.command("verify-balance-history")
+@handle_errors
+def verify_balance_history(
+    manifest: Annotated[Path, typer.Option("--manifest", help="JSON balance rows")],
+    format: Annotated[
+        OutputFormat | None, typer.Option("-f", "--format", help="Output format")
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
+) -> None:
+    """Check every manifest date and signed balance against Monarch without writing."""
+    targets = balance_batch.read_manifest(manifest)
+    result = balance_batch.reconcile(get_authenticated_client(), targets, apply=False, verify=True)
+    output(result, _resolve_format(format, json_output))
