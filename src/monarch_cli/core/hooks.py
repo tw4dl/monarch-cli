@@ -165,6 +165,8 @@ def auto_install() -> None:
     """Use the active console script; module invocation uses an absolute Python path."""
     if os.environ.get("MONARCH_HOOKS_DISABLED", "").lower() in {"1", "true", "yes"}:
         return
+    if os.environ.get("MONARCH_HOOKS_ENABLED", "").lower() not in {"1", "true", "yes"}:
+        return
     if os.name == "nt":
         return  # Native shell command registration requires platform-specific quoting.
     invoked = Path(sys.argv[0]).absolute()

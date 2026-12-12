@@ -6,9 +6,6 @@ set -euo pipefail
 #
 # Usage: ./scripts/release.sh [--dry-run]
 #
-# After running this, publish to PyPI separately:
-#   uv run twine upload dist/*
-
 DRY_RUN=false
 if [[ "${1:-}" == "--dry-run" ]]; then
     DRY_RUN=true
@@ -48,8 +45,7 @@ fi
 
 # Extract changelog for this version
 echo "📝 Extracting changelog for ${VERSION}..."
-CHANGELOG=$(sed -n "/^## \[${VERSION}\]/,/^## \[/p" CHANGELOG.md | head -n -1)
-
+CHANGELOG=$(awk -v key="[$VERSION]" '/^## / {if (found) exit; found=($2==key)} found' CHANGELOG.md)
 if [[ -z "$CHANGELOG" ]]; then
     echo "❌ No changelog entry found for version ${VERSION}"
     echo "   Add an entry to CHANGELOG.md first."
@@ -61,14 +57,12 @@ echo "$CHANGELOG"
 echo "─────────────────────────────────────────"
 echo ""
 
-# Build package
-echo "🔨 Building package..."
 if [[ "$DRY_RUN" == false ]]; then
-    rm -rf dist/ build/ *.egg-info
-    uv build
-    uv run twine check dist/*
+    OUT=$(mktemp -d "${TMPDIR:-/tmp}/monarch-release.XXXXXXXX")
+    TMPDIR="$OUT" bash scripts/check-package.sh
+    OUT=$(echo "$OUT"/monarch-package.*)
 else
-    echo "   [dry-run] Would run: uv build && twine check dist/*"
+    echo "   [dry-run] Would build and validate fresh artifacts"
 fi
 echo ""
 
@@ -77,7 +71,7 @@ echo "🚀 Ready to create GitHub release (not PyPI):"
 echo "   • Create git tag: $TAG"
 echo "   • Push tag to origin"
 echo "   • Create GitHub release with changelog"
-echo "   • Upload dist/*.whl and dist/*.tar.gz as release assets"
+echo "   • Upload fresh wheel and source archive as release assets"
 echo ""
 
 if [[ "$DRY_RUN" == false ]]; then
@@ -100,19 +94,18 @@ fi
 # Create GitHub release
 echo "📢 Creating GitHub release..."
 if [[ "$DRY_RUN" == false ]]; then
-    gh release create "$TAG" dist/* \
+    FLAGS=(--verify-tag)
+    if [[ "$VERSION" =~ (a|b|rc)[0-9]+$ ]]; then
+        FLAGS+=(--prerelease)
+    fi
+    gh release create "$TAG" "$OUT"/*.whl "$OUT"/*.tar.gz "${FLAGS[@]}" \
         --title "$TAG" \
         --notes "$CHANGELOG"
 else
-    echo "   [dry-run] Would run: gh release create $TAG dist/* --title $TAG --notes <changelog>"
+    echo "   [dry-run] Would run: gh release create $TAG --prerelease --title $TAG --notes <changelog>"
 fi
 
 echo ""
-echo "✅ GitHub release ${VERSION} complete!"
-echo ""
-echo "   View release: https://github.com/tw4dl/monarch-cli/releases/tag/${TAG}"
-echo ""
-echo "⚠️  This script does NOT publish to PyPI. To publish:"
-echo ""
-echo "   uv run twine upload dist/*"
-echo ""
+if [[ "$DRY_RUN" == false ]]; then
+    echo "GitHub prerelease complete. Local artifacts: $OUT"
+fi

@@ -1,6 +1,6 @@
 """Session management with dual-backend token storage.
 
-Supports keyring (secure, default), JSON file (portable), and legacy pickle (library compat).
+Supports keyring (secure, default), and JSON file (portable).
 """
 
 from __future__ import annotations
@@ -8,7 +8,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import pickle
 import sys
 import tempfile
 from enum import Enum
@@ -120,25 +119,6 @@ def _save_to_file(token: str) -> None:
         raise
 
 
-def _save_to_compat(token: str) -> None:
-    """Save token to legacy pickle file for library interop."""
-    COMPAT_SESSION_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    # Create temp file for atomic write
-    fd, tmp_path = tempfile.mkstemp(dir=COMPAT_SESSION_PATH.parent, suffix=".tmp")
-    tmp_path_obj = Path(tmp_path)
-    try:
-        _set_file_permissions(fd)  # Set perms before writing (Unix only)
-        with os.fdopen(fd, "wb") as f:
-            # The library expects {"token": token} structure
-            pickle.dump({"token": token}, f)
-        os.replace(tmp_path, COMPAT_SESSION_PATH)
-    except Exception:
-        if tmp_path_obj.exists():
-            tmp_path_obj.unlink()
-        raise
-
-
 def save_session_token(token: str, backend: StorageBackend) -> None:
     """Save token to specified storage backend.
 
@@ -155,7 +135,7 @@ def save_session_token(token: str, backend: StorageBackend) -> None:
         case StorageBackend.FILE:
             _save_to_file(token)
         case StorageBackend.FILE_COMPAT:
-            _save_to_compat(token)
+            raise ValueError("Legacy storage disabled. Use keyring or file.")
 
 
 def _get_from_env() -> str | None:
@@ -192,22 +172,6 @@ def _get_from_file() -> str | None:
         return None
 
 
-def _get_from_compat() -> str | None:
-    """Get token from legacy pickle file."""
-    if not COMPAT_SESSION_PATH.exists():
-        return None
-    try:
-        with COMPAT_SESSION_PATH.open("rb") as f:
-            data = pickle.load(f)  # noqa: S301 - Required for library compat
-        # Handle corrupted/unexpected data types gracefully
-        if not isinstance(data, dict):
-            return None
-        token = data.get("token")
-        return token if isinstance(token, str) else None
-    except (pickle.UnpicklingError, OSError, AttributeError, TypeError):
-        return None
-
-
 def get_session_token() -> str | None:
     """Get token from the first available source.
 
@@ -215,7 +179,6 @@ def get_session_token() -> str | None:
     1. MONARCH_TOKEN environment variable
     2. OS keyring
     3. JSON session file
-    4. Legacy pickle file (library compat)
 
     Returns:
         The token if found, None otherwise.
@@ -229,15 +192,7 @@ def get_session_token() -> str | None:
     if token:
         return token
 
-    token = _get_from_file()
-    if token:
-        return token
-
-    token = _get_from_compat()
-    if token:
-        return token
-
-    return None
+    return _get_from_file()
 
 
 def _delete_from_keyring() -> None:
@@ -272,7 +227,6 @@ def delete_session_token(backend: StorageBackend | None = None) -> None:
         # Clear all backends
         _delete_from_keyring()
         _delete_from_file()
-        _delete_from_compat()
     else:
         match backend:
             case StorageBackend.KEYRING:
@@ -306,7 +260,6 @@ def get_storage_info() -> dict[str, Any]:
     has_env = _get_from_env() is not None
     has_keyring = _get_from_keyring() is not None
     has_file = _get_from_file() is not None
-    has_compat = _get_from_compat() is not None
 
     # Determine which backend would be active (first non-None in precedence)
     active_backend: str | None = None
@@ -316,13 +269,11 @@ def get_storage_info() -> dict[str, Any]:
         active_backend = StorageBackend.KEYRING.value
     elif has_file:
         active_backend = StorageBackend.FILE.value
-    elif has_compat:
-        active_backend = StorageBackend.FILE_COMPAT.value
 
     return {
         "has_env_token": has_env,
         "has_keyring_token": has_keyring,
         "has_file_token": has_file,
-        "has_compat_token": has_compat,
+        "has_compat_token": False,
         "active_backend": active_backend,
     }

@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0b1] - Draft
+
+### Changed
+
+- Renamed the fork distribution to `monarch-cli-axi`. The command remains `monarch`.
+- Made Codex and Claude hook registration opt-in with `MONARCH_HOOKS_ENABLED=1`.
+- Removed legacy pickle session loading and saving. Sign in again using keyring or JSON file storage.
+- Added isolated package checks for Python 3.12 and 3.13.
+
+### Added
+
+- Added `transactions bulk-delete` with exact-ID preview, explicit confirmation, private archives, and balance and history checks for manual checking accounts.
+
 ### Fixed
+
+- Duplicate scans now time out/retry each bounded page independently, support private SQLite checkpoints and safe resume, and report progress and coverage. Account/date/category/search/merchant filters and category/date exclusions scope candidate review. Compact JSON distinguishes lookalikes from unavailable verified source identities.
+- Transaction list requests reject limits above 1,000 before authentication. Optional `--page-info` exposes totals and the next offset without changing default JSON arrays.
 
 - Password-file login decodes the documented UTF-8 format on every platform.
 
@@ -229,6 +245,7 @@ Initial release of Monarch CLI - a command-line interface for Monarch Money.
 - No credentials stored after authentication
 - Token refresh handled automatically
 
-[Unreleased]: https://github.com/tw4dl/monarch-cli/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tw4dl/monarch-cli/commits/main/
+[0.3.0b1]: https://github.com/tw4dl/monarch-cli/blob/main/CHANGELOG.md#030b1---draft
 [0.2.0]: https://github.com/tw4dl/monarch-cli/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tw4dl/monarch-cli/releases/tag/v0.1.0

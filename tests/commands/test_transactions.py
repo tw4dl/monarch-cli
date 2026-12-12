@@ -1133,15 +1133,15 @@ class TestTransactionsApiCoverage:
         """Duplicate finder passes filters to API."""
         captured: dict = {}
 
-        async def async_duplicates(**kwargs):
+        async def async_transactions(**kwargs):
             captured.update(kwargs)
-            return []
+            return {"allTransactions": {"results": [], "totalCount": 0}}
 
-        mock_authenticated_client.find_duplicate_transactions = async_duplicates
+        mock_authenticated_client.get_transactions = async_transactions
 
         with (
             patch(
-                "monarch_cli.commands.transactions.get_authenticated_client",
+                "monarch_cli.commands.duplicate_scan.get_authenticated_client",
                 return_value=mock_authenticated_client,
             ),
             patch("monarch_cli.output.progress.is_interactive", return_value=False),

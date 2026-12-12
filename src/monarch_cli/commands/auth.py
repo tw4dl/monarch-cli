@@ -174,7 +174,11 @@ def status(
 def logout(
     storage: Annotated[
         str | None,
-        typer.Option("--storage", "-s", help="Clear keyring, file, or file-compat; default all"),
+        typer.Option(
+            "--storage",
+            "-s",
+            help="Default clears keyring and file. Use file-compat explicitly for legacy cleanup.",
+        ),
     ] = None,
 ) -> None:
     """Clear saved credentials; an already empty store is a successful no-op.

@@ -1,6 +1,5 @@
-# Monarch CLI
+# Monarch CLI AXI
 
-[![PyPI version](https://badge.fury.io/py/monarch-cli.svg)](https://badge.fury.io/py/monarch-cli)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -19,22 +18,16 @@ A command-line interface for [Monarch Money](https://www.monarchmoney.com/), a p
 
 ## Installation
 
-### With pip
+This is the **monarch-cli-axi 0.3.0b1** fork of
+[Christian Catalan’s MIT-licensed Monarch CLI](https://github.com/crcatala/monarch-cli).
+The beta is unpublished. Install from a reviewed checkout with Python 3.12 or 3.13.
+The upstream PyPI package uses the same commands and Python module.
+Keep the two tools in separate environments and check which executable is on PATH.
 
 ```bash
-pip install monarch-cli
-```
-
-### With uv (recommended)
-
-```bash
-uv tool install monarch-cli
-```
-
-### With pipx
-
-```bash
-pipx install monarch-cli
+uv tool install .
+command -v monarch
+monarch --version
 ```
 
 ### Install a tested local checkout
@@ -269,7 +262,12 @@ stored session, it returns an explicit authentication state and a login command.
 
 ### Agent session hooks
 
-On invocation, Monarch registers native user hooks for Codex and Claude Code.
+Registration is off by default. Run `MONARCH_HOOKS_ENABLED=1 monarch auth status`
+from a project to register user-level Codex and Claude Code hooks.
+Set the variable on later invocations to register more projects or repair paths.
+`MONARCH_HOOKS_DISABLED=1` takes precedence. Neither unsetting the opt-in nor
+disabling registration removes existing hooks. To stop them, remove only Monarch
+entries containing `_session-hook` from Codex hooks.json and Claude settings.json.
 It preserves other hooks and settings. Repeated runs repair the absolute
 executable path without duplicating hooks. `CODEX_HOME` and `CLAUDE_CONFIG_DIR`
 select the respective agent configuration directories.
@@ -406,6 +404,20 @@ monarch transactions show TXN123
 monarch transactions delete TXN123 --yes
 monarch transactions duplicates --start 2024-01-01 --account ACC123
 
+# Full-history candidate scan, with a durable private checkpoint
+monarch transactions duplicates --page-size 1000 --checkpoint ./scan.sqlite --json
+# After interruption: repeat the same scope filters and add --resume
+monarch transactions duplicates --page-size 1000 --checkpoint ./scan.sqlite --resume --json
+# Scope a new scan and skip reviewed categories/date ranges (inclusive)
+monarch transactions duplicates --account ACC123 --category CAT456 --search "Coffee" --merchant "Coffee" --exclude-category CAT789 --exclude-range 2024-01-01:2024-01-31 --json
+# One bounded list page, with explicit coverage and the next offset
+monarch transactions list --limit 1000 --offset 0 --page-info --json
+
+# Preview approved exact IDs in active manual checking accounts
+monarch transactions bulk-delete 123 456 --dry-run --json
+# Only after review and approval
+monarch transactions bulk-delete 123 456 --yes --json
+
 # Attach a receipt or supporting document
 monarch transactions attach TXN123 ./receipt.pdf
 monarch transactions attach TXN123 ./receipt.png --notes "Receipt: dinner, $42.18."
@@ -422,6 +434,53 @@ monarch transactions splits update TXN123 --splits-file splits.json
 # Batch update multiple transactions
 monarch transactions batch-update TXN1 TXN2 TXN3 --category CAT456
 ```
+
+**Ordinary transaction deletion can change the current balance and history.**
+For balance-sensitive cleanup use `transactions bulk-delete`. Ordinary `delete`
+can change a manual account balance. The bulk command requires distinct numeric
+IDs and either `--dry-run` or `--yes`. It holds pending and split transactions,
+unsupported accounts, and partially absent selections. It sends one exact-ID
+mutation, then verifies absence, current balances and all returned history points.
+It cannot prevent a backend change or roll one back. On uncertain results inspect
+the private archive under the CLI config directory in `bulk-delete/` before taking
+further action. Archives contain financial details and persist until removed.
+
+Duplicate scans use one timeout/retry budget per page, not one budget for the entire
+history. Scans explicitly include hidden and visible transactions. A single date
+bound uses ISO minimum/maximum dates for the SDK's required opposite bound.
+Progress goes to stderr. Pages contain at most 1,000 rows; smaller server
+pages advance by the number actually returned. `--start`, `--end`, `--account`,
+`--category`, and `--search` filter the API request. `--merchant` and the repeatable
+`--exclude-category` / `--exclude-range START:END` filters skip local candidates;
+exclusions apply across the selected scope and do not reduce the fetched page count.
+
+`duplicates --json` now returns counts, coverage, and compact `candidate_groups`,
+rather than the old array of raw SDK groups. Same account/date/signed amount/merchant
+matches are **lookalikes**, never proof of duplication. `plaidName` alone is not a
+bank-reference identity. The list API exposes no verified source key, so
+`verified_identity_group_count` is zero and `identity_verification_available` is false.
+No deletion or keep/remove recommendation is made. Count-only `summary` buckets
+cover account, category, year, and evidence class. `possible_extra_rows` measures
+lookalike multiplicity, not approved or verified extra copies. Category buckets
+attribute groups to each category represented, so group counts are not additive.
+See [source-aware classification plan](docs/duplicate-scan.md) for the evidence
+needed to identify Mint/Quicken cross-feed candidates safely.
+
+Use `--checkpoint FILE` from the first scan for durable resume. The SQLite file stores
+private transaction data; protect it like an export. Existing files are never
+silently overwritten. Resume requires the same filters, rechecks the last saved page,
+and rejects changed totals or overlapping IDs. A failed page is not committed.
+Without a checkpoint, temporary scan data is removed when the command ends.
+Offset pagination is not a server snapshot: `complete` means all reported rows were
+fetched, while `snapshot_consistent` remains false. Same-count edits to earlier pages
+may escape detection; independently re-read every candidate before any deletion.
+
+`transactions list` accepts `--limit 1..1000`; 1,000 is a conservative request ceiling,
+not a guarantee against upstream timeouts. Use a smaller limit if needed. JSON remains
+an array by default. `--page-info` opts into `{transactions, pagination}` with `count`,
+`total_count`, `offset`, `next_offset`, and `has_more`; advance using `next_offset`.
+This wrapper cannot be combined with `--raw` or `--ndjson`.
+
 
 Split updates replace all existing splits; `[]` clears them. Each row requires
 `amount` and `categoryId` (`category_id` is also accepted). Optional fields are
@@ -579,6 +638,7 @@ Environment variables override config file values:
 | `MONARCH_EMAIL` | Email for `auth login` | - |
 | `MONARCH_PASSWORD` | Password for `auth login` when no password file is supplied | - |
 | `MONARCH_MFA_CODE` | MFA code for `auth login` | - |
+| `MONARCH_HOOKS_ENABLED` | Register native hooks on invocation | `false` |
 | `MONARCH_HOOKS_DISABLED` | Disable native hook registration (`1`, `true`, `yes`) | `false` |
 | `MONARCH_CONFIG_DIR` | Directory for config files | `~/.config/monarch-cli` |
 | `MONARCH_SESSION_PATH` | Path to session file | `<config_dir>/session.json` |
@@ -611,7 +671,7 @@ monarch accounts list --no-color
 monarch accounts list --verbose
 
 # Fail fast instead of prompting
-monarch --non-interactive auth login
+monarch --non-interactive auth login --email EMAIL --password-file PASSWORD_FILE --storage keyring
 ```
 
 ### Exit Codes
@@ -623,6 +683,11 @@ monarch --non-interactive auth login
 | `2` | Usage error or missing input |
 
 ### Authentication Priority
+
+The CLI ignores legacy `~/.mm/mm_session.pickle` files. Sign in again with
+`monarch auth login --email EMAIL --password-file PASSWORD_FILE --storage keyring`.
+Default logout keeps the legacy file. Only use `monarch auth logout -s file-compat`
+to delete it after checking that other clients no longer need it.
 
 Session credentials are resolved in this order:
 1. `MONARCH_TOKEN` environment variable
@@ -733,7 +798,7 @@ This checks:
 **"Not authenticated" error:**
 ```bash
 # Re-authenticate
-monarch auth login
+monarch auth login --email EMAIL --password-file PASSWORD_FILE --storage keyring
 
 # Or check status first
 monarch auth status
@@ -751,7 +816,7 @@ monarch auth ping
 **Keyring not available (headless systems):**
 ```bash
 # Use file storage instead
-monarch auth login -s file
+monarch auth login --email EMAIL --password-file PASSWORD_FILE --storage file
 ```
 
 ### Debug Mode

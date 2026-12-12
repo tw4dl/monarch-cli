@@ -861,8 +861,8 @@ wheels = [
 ]
 
 [[package]]
-name = "monarch-cli"
-version = "0.2.0"
+name = "monarch-cli-axi"
+version = "0.3.0b1"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

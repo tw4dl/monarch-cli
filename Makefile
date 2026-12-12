@@ -54,10 +54,6 @@ release-dry:
 
 # Pre-publish verification
 prepublish: verify
-	rm -rf dist/
-	uv build
-	@echo "✓ Build successful"
-	uv run twine check dist/*
-	@echo "✓ Package metadata valid"
+	bash scripts/check-package.sh
 	uv run python -m readme_renderer README.md > /dev/null
 	@echo "✓ README renders correctly"

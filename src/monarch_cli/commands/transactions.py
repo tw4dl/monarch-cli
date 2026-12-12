@@ -37,11 +37,14 @@ from ..output import OutputFormat, is_debug, output
 from ..output.progress import spinner
 from ..transformers.transactions import transform_transaction, transform_transactions
 from ._mutation import already_absent, mutation_result, transaction_exists
+from .duplicate_scan import duplicates
 
 app = typer.Typer(
     help="Transaction management",
     no_args_is_help=True,
 )
+
+app.command("duplicates")(duplicates)
 
 tags_app = typer.Typer(help="Transaction tag management", no_args_is_help=True)
 splits_app = typer.Typer(help="Transaction split management", no_args_is_help=True)
@@ -472,8 +475,9 @@ def list_cmd(
         typer.Option(
             "-l",
             "--limit",
-            help="Maximum number of transactions to return (API default: 100)",
+            help="Rows per request (1-1000); use --offset for further pages",
             min=1,
+            max=1000,
         ),
     ] = 100,
     offset: Annotated[
@@ -608,6 +612,9 @@ def list_cmd(
             help="Output raw API response without transformation",
         ),
     ] = False,
+    page_info: Annotated[
+        bool, typer.Option("--page-info", help="Wrap records with count, total, and next offset")
+    ] = False,
 ) -> None:
     """List transactions with filters.
 
@@ -623,6 +630,8 @@ def list_cmd(
         monarch transactions list --search "coffee"    # Search by text
         monarch transactions list | jq .              # Auto-JSON when piped
     """
+    if page_info and (ndjson or raw):
+        raise ValidationError("--page-info cannot be combined with --raw or --ndjson")
     # Determine output format
     output_format = format
     if json_output:
@@ -683,6 +692,21 @@ def list_cmd(
             print(json.dumps(data, default=str))
         return
 
+    if page_info:
+        count = len(data)
+        next_offset = offset + count
+        if count == 0 and offset < total:
+            raise APIError("Transaction page was empty before the reported total")
+        data = {
+            "transactions": data,
+            "pagination": {
+                "offset": offset,
+                "count": count,
+                "total_count": total,
+                "next_offset": next_offset if next_offset < total else None,
+                "has_more": next_offset < total,
+            },
+        }
     output(data, output_format, raw=False, total=total)
 
 
@@ -1003,7 +1027,7 @@ def delete(
     ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
 ) -> None:
-    """Delete a transaction."""
+    """May change balances and history. Use bulk-delete for duplicate cleanup."""
     output_format = OutputFormat.JSON if json_output else format
     if not yes:
         raise ValidationError("Transaction delete requires --yes.")
@@ -1042,36 +1066,35 @@ def delete(
     )
 
 
-@app.command("duplicates")
+@app.command("bulk-delete")
 @handle_errors
-def duplicates(
-    start: Annotated[str | None, typer.Option("-s", "--start", help="Start date")] = None,
-    end: Annotated[str | None, typer.Option("-e", "--end", help="End date")] = None,
-    account: Annotated[
-        list[str] | None,
-        typer.Option("-a", "--account", help="Account ID filter, repeatable"),
-    ] = None,
-    page_size: Annotated[int, typer.Option("--page-size", help="Duplicate scan page size")] = 500,
+def bulk_delete_cmd(
+    ids: Annotated[list[str], typer.Argument(help="Distinct exact transaction IDs")],
+    yes: Annotated[bool, typer.Option("--yes", help="Delete the reviewed IDs once")] = False,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Verify selection without deleting")
+    ] = False,
     format: Annotated[
-        OutputFormat | None,
-        typer.Option("-f", "--format", help="Output format (plain, json, table, csv, compact)"),
+        OutputFormat | None, typer.Option("-f", "--format", help="Output format")
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Output JSON")] = False,
 ) -> None:
-    """Find duplicate transactions."""
-    output_format = OutputFormat.JSON if json_output else format
-    account_ids = list(account) if account else None
-    with spinner("Finding duplicate transactions..."):
-        client = get_authenticated_client()
-        data: Any = run_api_call(
-            lambda: client.find_duplicate_transactions(
-                start_date=start,
-                end_date=end,
-                account_ids=account_ids,
-                page_size=page_size,
-            )
+    """Delete exact IDs in manual checking accounts and verify balances and history."""
+    from ..core.bulk_delete import bulk_delete
+
+    if (
+        yes == dry_run
+        or not ids
+        or len(set(ids)) != len(ids)
+        or any(not re.fullmatch(r"[1-9][0-9]*", key) for key in ids)
+    ):
+        raise ValidationError(
+            "Provide distinct numeric transaction IDs and exactly one of --dry-run or --yes"
         )
-    output(data, output_format)
+    output(
+        bulk_delete(get_authenticated_client(), ids, dry_run),
+        OutputFormat.JSON if json_output else format,
+    )
 
 
 @app.command("attach")
