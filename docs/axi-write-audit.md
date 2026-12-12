@@ -14,7 +14,8 @@ All financial mutation evidence below uses synthetic providers. No live writes.
 | `accounts delete` | Validated absence succeeds; unconfirmed payload fails. `test_delete_idempotency.py` |
 | `accounts refresh` | Explicit sync job with scoped status inspection, bounded waiting; not a toggle. Existing command/service tests |
 | `accounts update` | Exact requested state skips writes; confirms changed fields. `test_account_state.py` |
-| `accounts upload-history` | Native date-keyed upload; local CSV checks and literal completion required. `test_history_upload.py` |
+| `accounts import-balance-history` | Preview by default. Explicit apply, preflight, single attempt, pending journal and full balance readback. `test_balance_history.py` |
+| `accounts upload-balance-history` | Native date-keyed upload; local CSV checks and literal completion required. `test_history_upload.py` |
 | `api` | Caller chooses query/mutation; mutation retries disabled. Generic operation semantics cannot be inferred. `test_api_operations.py`, `test_write_retries.py` |
 | `auth login`, `auth logout` | Flag-only session acquisition/clearing, no prompts. Environment-token boundary is explicit. `test_auth_dashboard.py`, existing auth tests |
 | `budgets set`, `budgets flexible`, `budgets flex-rollover`, `budgets reset` | Native setters accept repeated desired values; finite/date checks, payload confirmation, no retries. `test_budget_writes.py`, `test_budget_recovery.py`. Native payload does not independently prove every rollover setting; see compliance matrix |

@@ -25,6 +25,10 @@ BASES = {
     "accounts refresh": "--active-linked --wait",
     "accounts refresh-status": "--active-linked",
     "accounts history": "ACCOUNT_ID",
+    "accounts upload-history": "ACCOUNT_ID history.csv",
+    "accounts balance-history": "ACCOUNT_ID",
+    "accounts import-balance-history": "--manifest balances.json",
+    "accounts verify-balance-history": "--manifest balances.json",
     "accounts holdings": "ACCOUNT_ID",
     "accounts recent-balances": "--start 2026-01-01",
     "accounts snapshots": "--start 2026-01-01",
@@ -34,7 +38,7 @@ BASES = {
     "accounts clone-filtered": 'ACCOUNT_ID --name "Filtered account" --dry-run',
     "accounts update": 'ACCOUNT_ID --name "New name"',
     "accounts delete": "ACCOUNT_ID --yes",
-    "accounts upload-history": "ACCOUNT_ID history.csv",
+    "accounts upload-balance-history": "ACCOUNT_ID history.csv",
     "transactions list": "--limit 100",
     "transactions update": 'TXN_ID --notes "Receipt checked" --dry-run',
     "transactions create": (
@@ -99,6 +103,7 @@ BASES = {
 }
 
 VARIANTS = {
+    "accounts balance-history": "--all --json",
     "api": "GetAccounts --query 'query GetAccounts { accounts { id displayName } }'",
     "auth login": "--email EMAIL --password-file password.txt --storage file --mfa-code CODE",
     "accounts list": "--fields id,name,balance",
@@ -134,7 +139,7 @@ def examples_for(command: click.Command, path: str) -> list[str]:
                 0
                 if name in {"list", "status", "summary"}
                 else 1
-                if name in {"show", "history", "holdings"}
+                if name in {"show", "balance-history", "holdings"}
                 else 2,
                 name,
             ),
