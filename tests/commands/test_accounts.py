@@ -786,6 +786,12 @@ class TestAccountsApiCoverage:
         async def async_upload(**_kwargs):
             return True
 
+        mock_authenticated_client.get_accounts = AsyncMock(
+            return_value={"accounts": [{"id": "123", "deactivatedAt": None}]}
+        )
+        mock_authenticated_client.get_account_history = AsyncMock(
+            return_value=[{"accountId": "123", "date": "2024-01-01", "signedBalance": 123.45}]
+        )
         mock_authenticated_client.upload_account_balance_history = async_upload
 
         with (
@@ -795,11 +801,11 @@ class TestAccountsApiCoverage:
             ),
             patch("monarch_cli.output.progress.is_interactive", return_value=False),
         ):
-            result = runner.invoke(app, ["upload-history", "acc_123", str(csv_path), "--json"])
+            result = runner.invoke(app, ["upload-history", "123", str(csv_path), "--json"])
 
             assert result.exit_code == 0
             output = json.loads(result.stdout)
-            assert output["id"] == "acc_123"
+            assert output["id"] == "123"
             assert output["entity"] == "account"
             assert output["status"] == "uploaded"
             assert output["rows"] == 1
@@ -1376,6 +1382,7 @@ class TestAccountsApiCoverage:
                         "type": {"name": "brokerage", "display": "Investments"},
                         "subtype": {"name": "brokerage", "display": "Brokerage (Taxable)"},
                         "currentBalance": target_balance,
+                        "deactivatedAt": None,
                     },
                 ]
             }
@@ -1384,6 +1391,8 @@ class TestAccountsApiCoverage:
             return {"allTransactions": {"totalCount": 0, "results": []}}
 
         async def async_history(account_id: int):
+            if account_id == 202 and uploaded:
+                return [{"accountId": "202", "date": "2026-07-27", "signedBalance": 6000.0}]
             if account_id == 101:
                 return [{"date": "2026-07-27", "signedBalance": 6000.0}]
             return [{"date": "2026-07-26", "signedBalance": 5000.0}]

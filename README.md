@@ -323,6 +323,33 @@ monarch accounts upload-balance-history 123 balances.csv
 monarch accounts delete ACC123 --yes
 ```
 
+#### Close a manual tracking account
+
+```bash
+monarch accounts close 123 --date 2020-01-31 --dry-run
+monarch accounts close 123 --date 2020-01-31 --yes
+monarch accounts close 123 --expected-old-date 2020-01-31 --date 2020-02-15 --dry-run
+```
+
+Preview is the default. Closing sets the balance to zero from the specified
+date. Review the cutoff and export balance history before confirming with
+`--yes`. A correction requires the exact old date and reopens the account
+before closing it again. It cannot reconstruct balances lost during an earlier
+closure. Linked accounts and future dates are rejected.
+
+The CLI checks the GraphQL schema before changing the account. It stops if
+introspection is unavailable or the operation and inputs cannot be validated.
+This feature has mock coverage only. Monarch's live schema is unverified.
+
+The two writes are separate. The CLI checks the closure date, current balance,
+zero cutoff snapshot, earlier recorded balances and account settings. A failed
+check does not undo a server change. Inspect `accounts show` and
+`accounts balance-history` before continuing. Keep the private journal under
+`MONARCH_CONFIG_DIR/account-close/`. After confirming no request is still
+in flight, repeat the original account and dates with `--resume --dry-run`.
+Use `--resume --yes` only after reviewing the result. A verified final state
+requires no further mutation. A verified reopened account skips reopening.
+
 #### Balance history
 
 ```bash
@@ -365,7 +392,11 @@ prior points and planned changes. After confirming the server has finished and
 reconciling every difference, move the file to private storage and preview again.
 
 `accounts history` and `accounts upload-history` remain compatible aliases.
-The single-account CSV upload writes immediately and lacks the manifest safeguards.
+The single-account CSV upload writes immediately. CSV and clone uploads check
+submitted dates and signed balances after completion. Monarch can silently omit
+dates on or after a closure. Uploads reject those dates before sending the file.
+Read-only verification can still inspect closed accounts. Manifest additions
+remain limited to active accounts.
 
 `accounts clone-filtered` creates or incrementally updates a manual account while
 dropping FX-conversion and minor-interest noise. Brokerage clones preserve balance

@@ -32,7 +32,7 @@ def test_aliases(client, tmp_path):
     for name in ["history", "balance-history"]:
         assert json.loads(invoke(name, "123").stdout)[0]["signedBalance"] == 10
     path = tmp_path / "input.csv"
-    path.write_text("date,amount\n2020-01-31,7\n")
+    path.write_text("date,amount\n2020-02-29,10\n")
     client.upload_account_balance_history.return_value = True
     for name in ["upload-history", "upload-balance-history"]:
         assert invoke(name, "123", str(path)).exit_code == 0

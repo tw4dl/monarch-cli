@@ -57,6 +57,7 @@ MUTATING_WORDS = {
     "upsert",
 }
 MUTATING_COMMANDS = {
+    "accounts close",
     "accounts clone-filtered",
     "accounts create-investments",
     "accounts upload-history",

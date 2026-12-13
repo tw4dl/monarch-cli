@@ -24,6 +24,7 @@ BASES = {
     "accounts show": "ACCOUNT_ID",
     "accounts refresh": "--active-linked --wait",
     "accounts refresh-status": "--active-linked",
+    "accounts close": "123 --date 2020-01-01 --dry-run",
     "accounts history": "ACCOUNT_ID",
     "accounts upload-history": "ACCOUNT_ID history.csv",
     "accounts balance-history": "ACCOUNT_ID",

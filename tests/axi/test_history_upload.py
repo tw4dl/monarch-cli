@@ -14,6 +14,10 @@ def test_history_upload_requires_literal_true(tmp_path, completion):
     history = tmp_path / "history.csv"
     history.write_text("date,amount\n2026-11-01,12.50\n")
     client = AsyncMock()
+    client.get_accounts.return_value = {"accounts": [{"id": "123", "deactivatedAt": None}]}
+    client.get_account_history.return_value = [
+        {"accountId": "123", "date": "2026-11-01", "signedBalance": 12.5}
+    ]
     client.upload_account_balance_history.return_value = completion
     with patch("monarch_cli.commands.accounts.get_authenticated_client", return_value=client):
         result = CliRunner().invoke(
@@ -68,6 +72,12 @@ def test_history_balance_alias_and_bom_use_real_sdk_with_stubbed_upload(tmp_path
     history = tmp_path / "history.csv"
     history.write_text("\ufeffDate,Balance,Account Name\n2026-11-01,-12.50,Manual\n")
     client = MonarchMoney(token="synthetic")
+    client.get_accounts = AsyncMock(
+        return_value={"accounts": [{"id": "123", "deactivatedAt": None}]}
+    )
+    client.get_account_history = AsyncMock(
+        return_value=[{"accountId": "123", "date": "2026-11-01", "signedBalance": -12.5}]
+    )
     client._upload_form_data = AsyncMock(return_value={"session_key": "synthetic"})
     client._initiate_upload_balance_history_session = AsyncMock(
         return_value={
