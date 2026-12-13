@@ -15,7 +15,7 @@ from typing import Annotated, Any
 import typer
 from graphql import parse
 
-from ..core import balance_batch
+from ..core import account_close, balance_batch
 from ..core.account_state import change_account, validate_account_changes
 from ..core.adapter import BalanceHistoryRow, get_authenticated_client
 from ..core.async_utils import run_api_call
@@ -1408,6 +1408,7 @@ def clone_filtered(
                 raise RuntimeError(
                     "Target balance differs but the source returned no uploadable history rows."
                 )
+            balance_batch.check_upload(client, str(target_account_id), upload_rows)
             with spinner("Uploading mirrored balance history..."):
                 upload_success: bool = run_api_call(
                     lambda: client.upload_account_balance_history(
@@ -1428,6 +1429,7 @@ def clone_filtered(
                         )
                     },
                 )
+            balance_batch.verify_upload(client, str(target_account_id), upload_rows)
             uploaded_history_rows = len(upload_rows)
 
         target_transactions = _fetch_all_account_transactions(client, str(target_account_id))
@@ -1818,6 +1820,7 @@ def upload_history(
     rows = _read_balance_history_csv(csv_path)
     with spinner("Uploading balance history..."):
         client = get_authenticated_client()
+        balance_batch.check_upload(client, account_id, rows)
         success: bool = run_api_call(
             lambda: client.upload_account_balance_history(
                 account_id=account_id,
@@ -1833,6 +1836,7 @@ def upload_history(
             "Could not confirm balance history upload. Inspect before retrying.",
             details={"fix": shlex.join(["monarch", "accounts", "balance-history", account_id])},
         )
+    balance_batch.verify_upload(client, account_id, rows)
     output(
         mutation_result(
             status="uploaded",
@@ -1879,4 +1883,34 @@ def verify_balance_history(
     """Check every manifest date and signed balance against Monarch without writing."""
     targets = balance_batch.read_manifest(manifest)
     result = balance_batch.reconcile(get_authenticated_client(), targets, apply=False, verify=True)
+    output(result, _resolve_format(format, json_output))
+
+
+@app.command("close")
+@handle_errors
+def close_account(
+    account_id: Annotated[str, typer.Argument(help="Manual account ID")],
+    target: Annotated[str, typer.Option("--date", help="Zero balance starting YYYY-MM-DD")],
+    expected_old_date: Annotated[
+        str | None, typer.Option("--expected-old-date", help="Required for a correction")
+    ] = None,
+    resume: Annotated[
+        bool, typer.Option("--resume", help="Reconcile a pending closure first")
+    ] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Preview only (default)")] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Confirm closure or reopen then close")
+    ] = False,
+    format: Annotated[
+        OutputFormat | None, typer.Option("-f", "--format", help="Output format")
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
+) -> None:
+    """Close a manual tracking account or correct its closure date."""
+    if dry_run and yes:
+        raise ValidationError("Choose --dry-run or --yes.")
+    account_close.validate_dates(account_id, target, expected_old_date)
+    result = account_close.close_manual(
+        get_authenticated_client(), account_id, target, expected_old_date, apply=yes, resume=resume
+    )
     output(result, _resolve_format(format, json_output))

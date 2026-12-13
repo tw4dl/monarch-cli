@@ -172,6 +172,8 @@ def reconcile(
     for key, wanted in targets.items():
         if not verify and _pending(key).exists():
             raise APIError(f"Unresolved upload. Reconcile before retrying. Inspect {_pending(key)}")
+        if not verify:
+            check_cutoff(accounts[key], list(wanted))
         before = _points(client, key)
         missing = {day: value for day, value in wanted.items() if day not in before}
         for day in wanted.keys() & before.keys():
@@ -202,3 +204,49 @@ def reconcile(
         "ready": 0 if apply else ready,
         "updated": ready if apply else 0,
     }
+
+
+def cutoff(row: dict[str, Any]) -> str | None:
+    if "deactivatedAt" not in row:
+        raise APIError("Account closure date unavailable.")
+    raw = row["deactivatedAt"]
+    if raw is None:
+        return None
+    try:
+        return datetime.fromisoformat(raw).date().isoformat()
+    except (TypeError, ValueError) as exc:
+        raise APIError("Invalid account closure date.") from exc
+
+
+def check_cutoff(row: dict[str, Any], days: list[str]) -> None:
+    end = cutoff(row)
+    if end:
+        blocked = sum(day >= end for day in days)
+        if blocked:
+            raise APIError(
+                f"Monarch may omit {blocked} balance rows on or after deactivatedAt {end}. "
+                "No upload attempted.",
+                details={"cutoff": end, "blocked": blocked},
+            )
+
+
+def check_upload(client: Any, key: str, rows: list[BalanceHistoryRow]) -> None:
+    check_cutoff(_accounts(client).get(key, {}), [r.date.date().isoformat() for r in rows])
+
+
+def verify_upload(client: Any, key: str, rows: list[BalanceHistoryRow]) -> None:
+    try:
+        actual = _points(client, key)
+    except Exception as exc:
+        raise APIError("Balance upload readback unavailable. Inspect before retrying.") from exc
+    days = [r.date.date().isoformat() for r in rows]
+    missing = [d for d in days if d not in actual]
+    changed = sum(
+        d in actual and actual[d] != _amount(r.amount) for d, r in zip(days, rows, strict=True)
+    )
+    if missing or changed:
+        raise APIError(
+            f"Upload readback: {len(missing)} omitted dates, {changed} mismatches. "
+            "Inspect before retrying.",
+            details={"omitted_dates": missing, "mismatches": changed},
+        )

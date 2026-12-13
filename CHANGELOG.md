@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Added preview-first `accounts close` for manual tracking accounts with guarded date corrections, private recovery journals and verified readback. Live schema support remains unverified.
+- Reject balance uploads at or after account closure. Detect missing or changed balances after CSV and clone uploads.
+
 - Added `accounts balance-history --all`, preview-first `import-balance-history` and read-only `verify-balance-history` for JSON manifests.
 - Renamed `accounts history` and `accounts upload-history` to `accounts balance-history` and `accounts upload-balance-history`. The original names still work.
 
