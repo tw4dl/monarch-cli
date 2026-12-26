@@ -186,3 +186,29 @@ def match(
             details={"receipt_id": receipt_id, "transaction_id": transaction_id, "cause": str(exc)},
         ) from exc
     output(data, OutputFormat.JSON if json_output else format)
+
+
+@app.command("remove")
+@handle_errors
+def remove(
+    transaction_id: str,
+    attachment_id: str,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Confirm deletion of this attachment.")
+    ] = False,
+    format: Annotated[
+        OutputFormat | None, typer.Option("-f", "--format", help="Output format")
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
+) -> None:
+    """Remove one attachment by ID after confirming its parent transaction."""
+    from ..core.attachment_api import remove_attachment
+
+    if not yes:
+        raise ValidationError("Back up the attachment and pass --yes to remove it.")
+    client = get_authenticated_client()
+    run_api_call(lambda: remove_attachment(client, transaction_id, attachment_id), max_retries=0)
+    output(
+        {"status": "removed", "transaction_id": transaction_id, "attachment_id": attachment_id},
+        OutputFormat.JSON if json_output else format,
+    )

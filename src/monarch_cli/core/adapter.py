@@ -6,6 +6,7 @@ the codebase from upstream library changes.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import cast
 
 from monarchmoney import MonarchMoney  # type: ignore[import-untyped]
@@ -13,6 +14,7 @@ from monarchmoney.monarchmoney import (  # type: ignore[import-untyped]
     BalanceHistoryRow as BalanceHistoryRow,
 )
 
+from .attachment_api import upload_attachment
 from .exceptions import AuthenticationError
 from .session import get_session_token
 
@@ -42,6 +44,7 @@ def get_authenticated_client() -> MonarchMoney:
 
     # Pass authentication through the public constructor.
     _client = MonarchMoney(token=token)
+    _client.upload_attachment = partial(upload_attachment, _client)
     # Upstream has no public header setter; keep this compatibility detail here.
     _client._headers["User-Agent"] = "OpenAI File Downloader, XaiImageApiFetch/1.0"
     return _client

@@ -1002,6 +1002,8 @@ excluding manual valuations and inactive accounts. Empty scopes fail safely.
 monarch receipts upload TXN123 ./receipt.pdf --dry-run --json
 monarch receipts upload TXN123 ./receipt.pdf --notes "Receipt: dinner"
 monarch receipts list TXN123 --json
+# Back up the file first and confirm both IDs
+monarch receipts remove TXN123 ATTACHMENT_ID --yes
 monarch receipts missing --account ACCOUNT_ID --start 2026-11-01 --end 2026-11-15 --limit 100 --offset 0 --json
 ```
 
@@ -1010,6 +1012,10 @@ existing notes after upload; upload and note update are separate API operations.
 `list` returns transaction attachment metadata and asset URLs. `missing` returns
 one page of transactions without attachments; use `--offset` for subsequent pages.
 Missing attachments do not mean a receipt is required.
+
+Uploads use a signed S3 form and verify the file metadata on the transaction.
+Removal checks ownership and verifies the remaining IDs. If a request times out,
+inspect `receipts list` before retrying.
 
 The attachment commands above do not trigger OCR or automatic matching. Scanned
 image and email receipts use a separate inbox:
