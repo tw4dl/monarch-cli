@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Report disabled schema introspection for account closure with an actionable API error.
+
 - Added preview-first `accounts close` for manual tracking accounts with guarded date corrections, private recovery journals and verified readback. Live schema support remains unverified.
 - Reject balance uploads at or after account closure. Detect missing or changed balances after CSV and clone uploads.
 

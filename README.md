@@ -339,7 +339,12 @@ closure. Linked accounts and future dates are rejected.
 
 The CLI checks the GraphQL schema before changing the account. It stops if
 introspection is unavailable or the operation and inputs cannot be validated.
-This feature has mock coverage only. Monarch's live schema is unverified.
+Monarch can disable schema introspection for non-admin users. In that case,
+even preview returns `API_ERROR` with `details.status=INTROSPECTION_DISABLED`.
+There is no verified CLI fallback. Check the current state and back up balance
+history before using Monarch’s Edit account > Actions > Close. For an existing
+closure, use Reopen then Close. Keep any pending journal. Live mutations remain
+unverified.
 
 The two writes are separate. The CLI checks the closure date, current balance,
 zero cutoff snapshot, earlier recorded balances and account settings. A failed

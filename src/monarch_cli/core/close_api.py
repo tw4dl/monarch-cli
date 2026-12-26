@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from gql.transport.exceptions import TransportQueryError
 from graphql import (
     build_client_schema,
     get_introspection_query,
@@ -17,12 +18,38 @@ from .async_utils import run_api_call
 from .exceptions import APIError
 
 
+def _schema_error(errors: Any, reopen: bool, key: str) -> APIError:
+    disabled = "introspection queries are disabled" in str(errors).casefold()
+    reason = (
+        "Monarch disabled schema introspection for this user."
+        if disabled
+        else ("Monarch rejected the closure schema check.")
+    )
+    action = "Reopen then Close" if reopen else "Close"
+    return APIError(
+        f"{reason} No changes made by this attempt. Check the account and back up balance "
+        f"history before using Edit account > Actions > {action} in Monarch. "
+        "Keep any pending journal. --yes cannot bypass this check.",
+        details={
+            "status": "INTROSPECTION_DISABLED" if disabled else "SCHEMA_QUERY_FAILED",
+            "fix": f"monarch accounts show {key}",
+        },
+    )
+
+
 def operations(client: Any, key: str, target: str, reopen: bool) -> dict[str, Callable[[], None]]:
     """Validate both mutations before reopening. Never probe support with a write."""
     query = parse(get_introspection_query(descriptions=False))
-    raw = run_api_call(
-        lambda: client.gql_call(operation="IntrospectionQuery", graphql_query=query, variables={})
-    )
+    try:
+        raw = run_api_call(
+            lambda: client.gql_call(
+                operation="IntrospectionQuery", graphql_query=query, variables={}
+            )
+        )
+    except TransportQueryError as exc:
+        raise _schema_error([str(exc), exc.errors], reopen, key) from exc
+    if isinstance(raw, dict) and raw.get("errors"):
+        raise _schema_error(raw["errors"], reopen, key)
     unsupported = "Cannot verify Monarch account closure operations. No changes made."
     try:
         schema = build_client_schema(raw)
