@@ -1144,8 +1144,8 @@ def attach(
 ) -> None:
     """Upload a receipt or attachment to a transaction.
 
-    The command uses Monarch's transaction attachment upload API exposed by
-    monarchmoneycommunity. Pass --notes when the receipt upload and note update
+    This attaches the file directly to the transaction. It does not run
+    receipt scanning. Pass --notes when the receipt upload and note update
     should be verified as one workflow.
 
     Examples:

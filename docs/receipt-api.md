@@ -73,3 +73,14 @@ detail query, and confirmed an existing link with `match --dry-run`. No live mat
 mutation was sent. Synthetic tests cover writes, payload errors, ambiguous
 receipts, existing links, transport failure, and readback mismatch. Standard tests
 make no live API calls. Private API changes may require a contract update.
+
+### Transaction attachments (December 2026)
+
+Both `receipts upload` and `transactions attach` request a signed S3 POST,
+upload fields before the file, then register the filename stem, extension,
+size and storage ID with Monarch. The client checks the attachment ID and
+metadata on the original transaction. This workflow is separate from OCR.
+After any uncertain response, check `monarch receipts list TRANSACTION_ID`
+before retrying. Signed URLs are temporary. Back up a file before using
+`monarch receipts remove TRANSACTION_ID ATTACHMENT_ID --yes`.
+Removal verifies ownership and checks that the other attachment IDs remain.

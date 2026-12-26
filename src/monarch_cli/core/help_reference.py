@@ -89,6 +89,7 @@ BASES = {
     "mcp start": "--transport stdio",
     "receipts upload": "TXN_ID receipt.pdf --dry-run",
     "receipts list": "TXN_ID",
+    "receipts remove": "TXN_ID ATTACHMENT_ID --yes",
     "receipts missing": "--limit 100",
     "receipts inbox": "--status pending_matches",
     "receipts show": "RECEIPT_ID",

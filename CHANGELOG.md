@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Upload transaction attachments using signed S3 forms and verify the linked file. Added `receipts remove` with parent checks and explicit confirmation.
+
 - Report disabled schema introspection for account closure with an actionable API error.
 
 - Added preview-first `accounts close` for manual tracking accounts with guarded date corrections, private recovery journals and verified readback. Live schema support remains unverified.
