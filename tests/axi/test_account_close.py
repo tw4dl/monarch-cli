@@ -181,3 +181,26 @@ def test_resume_rejects_balance_drift(account):
     row["currentBalance"] = 45
     client.gql_call.side_effect = original
     assert invoke("--yes", "--resume").exit_code != 0
+
+
+@pytest.mark.parametrize("denial", ["exception", "response"])
+def test_disabled_introspection(account, tmp_path, denial):
+    from gql.transport.exceptions import TransportQueryError
+
+    client, row, points, writes = account
+    row.update(deactivatedAt=OLD, currentBalance=0)
+    points[OLD] = 0
+    message = "Introspection queries are disabled for non-admin users."
+    if denial == "exception":
+        client.gql_call.side_effect = TransportQueryError(message)
+    else:
+        client.gql_call.side_effect = None
+        client.gql_call.return_value = {"errors": [{"message": message}]}
+    result = invoke("--expected-old-date", OLD, "--dry-run")
+    assert result.exit_code == 1
+    output = result.stdout + result.stderr
+    assert "API_ERROR" in output and "INTROSPECTION_DISABLED" in output
+    assert "monarch accounts show 123" in output
+    assert "Monarch" in output and "Reopen" in output
+    client.gql_call.assert_awaited_once()
+    assert not writes and not (tmp_path / "account-close").exists()
